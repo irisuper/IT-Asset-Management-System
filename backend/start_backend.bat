@@ -13,8 +13,19 @@ echo 后端地址:http://0.0.0.0:8000
 echo API文档:/docs
 echo.
 
-:: 2.使用虚拟环境里的 python.exe 绝对路径启动，并去掉 --reload
-:: 注意：请确认你的虚拟环境文件夹名字是 .venv 还是 venv, 如果是 venv 请把下面改一下
-"%~dp0venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8000
+:: 2. 优先使用项目虚拟环境；虚拟环境损坏或不可用时回退到系统 Python
+set "PYTHON_CMD=%~dp0venv\Scripts\python.exe"
+if exist "%PYTHON_CMD%" (
+    "%PYTHON_CMD%" -c "import sys" >nul 2>&1
+    if errorlevel 1 (
+        echo [警告] 项目虚拟环境不可用，改用系统 Python 启动。
+        set "PYTHON_CMD=python"
+    )
+) else (
+    echo [警告] 未找到项目虚拟环境，改用系统 Python 启动。
+    set "PYTHON_CMD=python"
+)
+
+"%PYTHON_CMD%" -m uvicorn main:app --host 0.0.0.0 --port 8000
 
 pause

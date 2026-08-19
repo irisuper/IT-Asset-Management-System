@@ -158,7 +158,7 @@ function Warehouse({ selectedAsset, onAssetSelect }) {
         <input
           type="text"
           name="search"
-          placeholder="搜索资产名称、品牌、型号..."
+          placeholder="搜索名称、品类、品牌、型号、入库人、位置、备注..."
           value={filters.search}
           onChange={handleFilterChange}
         />

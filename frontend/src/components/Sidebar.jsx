@@ -169,7 +169,7 @@ function Sidebar({ assets, selectedAsset, onSelectAsset, filters, setFilters, on
             type="text"
             name="search"
             className="sidebar-search"
-            placeholder="搜索资产..."
+            placeholder="搜索资产编号、固定资产编号、当前/曾用资产名、序列号、MAC、使用人..."
             value={filters.search}
             onChange={handleChange}
             style={{ flex: 1, margin: 0 }}

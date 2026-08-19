@@ -140,7 +140,7 @@ function IdleAssets({ onAssetSelect, selectedAsset }) {
       </div>
 
       <div className="idle-filters">
-        <input type="text" name="search" placeholder="搜索资产标签、资产名、型号..." value={filters.search} onChange={handleFilterChange} className="filter-input" />
+        <input type="text" name="search" placeholder="搜索资产编号、当前/曾用资产名、序列号、MAC、使用人..." value={filters.search} onChange={handleFilterChange} className="filter-input" />
         <select name="category" value={filters.category} onChange={handleFilterChange} className="filter-select">
           <option value="">所有品类</option>
           {FIXED_ASSET_CATEGORIES.map(category => (

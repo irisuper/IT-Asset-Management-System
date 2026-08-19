@@ -268,6 +268,12 @@ class WarehouseAssetCreate(WarehouseAssetBase):
     def validate_consumable_category(cls, value):
         return require_consumable_category(str(value))
 
+
+class WarehouseStockReplenish(BaseModel):
+    quantity: int
+    notes: Optional[str] = None
+
+
 class WarehouseAssetUpdate(BaseModel):
     name: Optional[str] = None
     category: Optional[str] = None
