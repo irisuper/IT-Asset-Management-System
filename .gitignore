@@ -1,78 +1,113 @@
+# ==================================================
 # Frontend
+# ==================================================
 node_modules/
 dist/
-!frontend/dist/
-!frontend/dist/**
 .vite/
 
+# ==================================================
 # Backend
+# ==================================================
 venv/
 .venv/
 env/
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+build/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
 
-# Environment
+# ==================================================
+# Environment & Secrets
+# ==================================================
 .env
 .env.*
 !.env.example
+.secrets
 
-# Database
+# ==================================================
+# Database & Backups
+# ==================================================
 *.db
 *.sqlite
 *.sqlite3
 backups/
 *.sql
+*.dump
 
-# Logs
+# ==================================================
+# Logs & Temporary Files
+# ==================================================
 *.log
 *.out.log
 *.err.log
+*.tmp
+*.bak
+*.old
+*~
 
-# Build artifacts
+# ==================================================
+# Build Artifacts & Distribution
+# ==================================================
 *.exe
 *.dll
+*.so
+*.egg-info/
+dist/
+build/
 
-# WinSW service wrappers
+# ==================================================
+# Windows Service Wrappers
+# ==================================================
 *-service.xml
 *-service.wrapper.log
+*-service.out.log
+*-service.err.log
 
-# Internal documentation (not for public)
+# ==================================================
+# Internal Documentation (not for public)
+# ==================================================
 *架构总结.md
 *架構總結.md
+update_notes.md
 
-# Test cache
+# ==================================================
+# Test & Coverage
+# ==================================================
 .pytest_cache/
 .coverage
+.coverage.*
+htmlcov/
+.hypothesis/
 
-# Uploads
-uploads/
-
-# OS files
+# ==================================================
+# IDE & Editor
+# ==================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 .DS_Store
 Thumbs.db
 
-# IDE
-.vscode/
-.idea/
+# ==================================================
+# Temporary Build Directories
+# ==================================================
+uploads/
+temp/
+tmp/
 
-# Temporary files
-*.tmp
-*.bak
-
-# Kiro
+# ==================================================
+# Development Tools
+# ==================================================
 .kiro/
-
-__pycache__/
-*.pyc
-.env
-node_modules/
-dist/
-
-backend/**/__pycache__/
-*.pyc
-
-frontend/dist/
-
-#md
-update_notes.md
+.git/filter-repo/
+REMOTE_MAIN_SHA.txt
