@@ -74,6 +74,7 @@ function ReturnManagement({ onAssetClick }) {
       }
       setShowModal(false)
       fetchReturnRecords()
+      fetchIdleAssetsCount()
       fetchStats()
     } catch (error) {
       console.error('保存归还记录失败:', error)

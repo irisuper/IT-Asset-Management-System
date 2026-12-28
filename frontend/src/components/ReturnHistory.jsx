@@ -14,7 +14,7 @@ function ReturnHistory() {
   const navigate =useNavigate();
 
   const [filters, setFilters] = useState({
-    employee_name: '',
+    search: '',
     department: '',
     return_reason: '',
     date_from: '',
@@ -34,7 +34,7 @@ function ReturnHistory() {
     try {
       setLoading(true)
       const params = { is_returned: true, limit: 500 }
-      if (filters.employee_name) params.employee_name = filters.employee_name
+      if (filters.search) params.search = filters.search
       if (filters.department) params.department = filters.department
       if (filters.return_reason) params.return_reason = filters.return_reason
       if (filters.date_from) params.date_from = filters.date_from
@@ -62,7 +62,7 @@ function ReturnHistory() {
   }
 
   const handleReset = () => {
-    setFilters({ employee_name: '', department: '', return_reason: '', date_from: '', date_to: '' })
+    setFilters({ search: '', department: '', return_reason: '', date_from: '', date_to: '' })
   }
 
   const formatDate = (d) => d ? new Date(d).toLocaleDateString('zh-CN') : '-'
@@ -114,10 +114,10 @@ function ReturnHistory() {
             <Search size={14} className="filter-icon" />
             <input
               type="text"
-              name="employee_name"
-              value={filters.employee_name}
+              name="search"
+              value={filters.search}
               onChange={handleFilterChange}
-              placeholder="搜索员工姓名"
+              placeholder="搜索资产、员工、工号、部门、原因、备注"
               className="filter-input"
             />
           </div>

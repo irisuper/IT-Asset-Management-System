@@ -9,13 +9,18 @@ function WarehouseSidebar({ selectedAsset, onAssetSelect }) {
   const [searchTerm, setSearchTerm] = useState('')
 
   useEffect(() => {
-    fetchAssets()
-  }, [])
+    const timer = setTimeout(() => {
+      fetchAssets()
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [searchTerm])
 
   const fetchAssets = async () => {
     try {
       setLoading(true)
-      const response = await axios.get(`${API_URL}/warehouse/`)
+      const response = await axios.get(`${API_URL}/warehouse/`, {
+        params: searchTerm.trim() ? { search: searchTerm.trim() } : {},
+      })
       setAssets(response.data)
     } catch (error) {
       console.error('获取库房资产失败:', error)
@@ -34,11 +39,8 @@ function WarehouseSidebar({ selectedAsset, onAssetSelect }) {
     }
   }
 
-  const filteredAssets = assets.filter(asset => 
-    asset.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    asset.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (asset.brand && asset.brand.toLowerCase().includes(searchTerm.toLowerCase()))
-  )
+  // 搜索已由后端统一处理，保证与库房主页面的字段范围一致。
+  const filteredAssets = assets
 
   return (
     <div className="warehouse-sidebar-panel">
@@ -50,7 +52,7 @@ function WarehouseSidebar({ selectedAsset, onAssetSelect }) {
       <div className="warehouse-sidebar-search">
         <input
           type="text"
-          placeholder="搜索资产..."
+          placeholder="搜索名称、品类、品牌、型号、位置..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />

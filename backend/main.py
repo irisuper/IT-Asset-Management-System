@@ -204,13 +204,26 @@ def read_assets(
     if search:
         query = query.filter(
             (models.Asset.asset_tag.ilike(f"%{search}%")) |
+            (models.Asset.fixed_asset_number.ilike(f"%{search}%")) |
+            (models.Asset.hostname.ilike(f"%{search}%")) |
+            (models.Asset.serial_number.ilike(f"%{search}%")) |
+            (models.Asset.mac_address.ilike(f"%{search}%")) |
+            (models.Asset.ip_address.ilike(f"%{search}%")) |
             (models.Asset.brand.ilike(f"%{search}%")) |
             (models.Asset.model.ilike(f"%{search}%")) |
+            (models.Asset.category.ilike(f"%{search}%")) |
             (models.Asset.employee_name.ilike(f"%{search}%")) |
-            (models.Asset.hostname.ilike(f"%{search}%")) |
             (models.Asset.employee_id.ilike(f"%{search}%")) |
             (models.Asset.department.ilike(f"%{search}%")) |
-            (models.Asset.po_number.ilike(f"%{search}%"))
+            (models.Asset.supervisor.ilike(f"%{search}%")) |
+            (models.Asset.location.ilike(f"%{search}%")) |
+            (models.Asset.po_number.ilike(f"%{search}%")) |
+            (models.Asset.lock_number.ilike(f"%{search}%")) |
+            (models.Asset.notes.ilike(f"%{search}%")) |
+            models.Asset.hostname_history.any(
+                (models.HostnameHistory.old_hostname.ilike(f"%{search}%")) |
+                (models.HostnameHistory.new_hostname.ilike(f"%{search}%"))
+            )
         )
     return query.offset(skip).limit(limit).all()
 
@@ -1221,6 +1234,30 @@ async def import_assets(
     )
 
 
+def _normalize_warehouse_identity(value: Optional[str]) -> str:
+    """规范化备品标识字段，避免空格或英文大小写造成重复记录。"""
+    return (value or "").strip().lower()
+
+
+def _warehouse_identity_filters(asset: schemas.WarehouseAssetCreate):
+    """返回识别同一备品的查询条件，优先以品牌和型号作为物料身份。"""
+    brand = _normalize_warehouse_identity(asset.brand)
+    model = _normalize_warehouse_identity(asset.model)
+
+    # 品牌和型号齐全时，名称只是展示名称，不应影响同型号备品的去重。
+    if brand and model:
+        fields = ("brand", "model")
+    else:
+        # 信息不完整时保守匹配，避免所有未填写型号的备品被错误合并。
+        fields = ("name", "category", "subcategory", "brand", "model")
+
+    return [
+        func.lower(func.trim(func.coalesce(getattr(models.WarehouseAsset, field), "")))
+        == _normalize_warehouse_identity(getattr(asset, field))
+        for field in fields
+    ]
+
+
 @app.post("/warehouse/", response_model=schemas.WarehouseAsset)
 def create_warehouse_asset(asset: schemas.WarehouseAssetCreate, db: Session = Depends(get_db), current_user: models.User = Depends(require_write_permission)):
     # 守恒校验
@@ -1233,6 +1270,20 @@ def create_warehouse_asset(asset: schemas.WarehouseAssetCreate, db: Session = De
         raise HTTPException(status_code=400, detail="数量不能为负数")
 
     try:
+        existing_asset = db.query(models.WarehouseAsset).filter(
+            *_warehouse_identity_filters(asset)
+        ).first()
+        if existing_asset:
+            brand = existing_asset.brand or "未填写品牌"
+            model = existing_asset.model or "未填写型号"
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"已存在相同备品「{existing_asset.name}」（品牌：{brand}，型号：{model}）。"
+                    "请在该物品详情页使用“补充库存”增加数量。"
+                ),
+            )
+
         db_asset = models.WarehouseAsset(**asset.dict())
         db.add(db_asset)
         db.flush()
@@ -1250,6 +1301,50 @@ def create_warehouse_asset(asset: schemas.WarehouseAssetCreate, db: Session = De
         raise HTTPException(status_code=500, detail=f"创建库房资产失败: {str(e)}")
 
 
+@app.post("/warehouse/{asset_id}/replenish", response_model=schemas.WarehouseAsset)
+def replenish_warehouse_asset(
+    asset_id: int,
+    replenishment: schemas.WarehouseStockReplenish,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_write_permission),
+):
+    if replenishment.quantity <= 0:
+        raise HTTPException(status_code=400, detail="补充数量必须大于 0")
+
+    db_asset = db.query(models.WarehouseAsset).filter(
+        models.WarehouseAsset.id == asset_id
+    ).with_for_update().first()
+    if not db_asset:
+        raise HTTPException(status_code=404, detail="warehouse asset not found")
+
+    try:
+        db_asset.total_quantity += replenishment.quantity
+        db_asset.available_quantity += replenishment.quantity
+        operator_name = current_user.full_name or current_user.username
+        description = (
+            f"补充库存 {replenishment.quantity} 个；"
+            f"补充后总数量: {db_asset.total_quantity}；"
+            f"可用数量: {db_asset.available_quantity}"
+        )
+        if replenishment.notes and replenishment.notes.strip():
+            description += f"；备注: {replenishment.notes.strip()}"
+        db.add(models.WarehouseAssetLog(
+            asset_id=db_asset.id,
+            action="补充库存",
+            description=description,
+            operator=operator_name,
+        ))
+        db.commit()
+        db.refresh(db_asset)
+        return db_asset
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"补充库存失败: {str(e)}")
+
+
 @app.get("/warehouse/", response_model=List[schemas.WarehouseAsset])
 def read_warehouse_assets(skip: int = 0, limit: int = 10000, category: Optional[str] = None, low_stock: Optional[bool] = None, search: Optional[str] = None, since: Optional[str] = None, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_active_user)):
     query = db.query(models.WarehouseAsset)
@@ -1258,7 +1353,16 @@ def read_warehouse_assets(skip: int = 0, limit: int = 10000, category: Optional[
     if low_stock:
         query = query.filter(models.WarehouseAsset.available_quantity <= models.WarehouseAsset.minimum_stock)
     if search:
-        query = query.filter((models.WarehouseAsset.name.ilike(f"%{search}%")) | (models.WarehouseAsset.brand.ilike(f"%{search}%")))
+        query = query.filter(
+            (models.WarehouseAsset.name.ilike(f"%{search}%")) |
+            (models.WarehouseAsset.category.ilike(f"%{search}%")) |
+            (models.WarehouseAsset.subcategory.ilike(f"%{search}%")) |
+            (models.WarehouseAsset.brand.ilike(f"%{search}%")) |
+            (models.WarehouseAsset.model.ilike(f"%{search}%")) |
+            (models.WarehouseAsset.receiver_name.ilike(f"%{search}%")) |
+            (models.WarehouseAsset.location.ilike(f"%{search}%")) |
+            (models.WarehouseAsset.notes.ilike(f"%{search}%"))
+        )
     if since:
         try:
             since_date = datetime.strptime(since, "%Y-%m-%d")
@@ -1580,10 +1684,53 @@ def delete_department(dept_id: int, db: Session = Depends(get_db), current_user:
     return {"message": f"部门 {dept.name} 已删除"}
 
 
+def sync_returned_asset_to_idle(
+    db: Session,
+    return_record: models.ReturnRecord,
+    current_user: models.User,
+):
+    """将已归还记录关联的资产转为闲置，并清除原使用人信息。"""
+    asset_name = return_record.asset_name
+    # 优先通过 hostname 匹配，其次通过 asset_tag 匹配
+    linked_asset = db.query(models.Asset).filter(
+        models.Asset.is_deleted == False,
+        models.Asset.hostname == asset_name
+    ).first()
+    if not linked_asset:
+        linked_asset = db.query(models.Asset).filter(
+            models.Asset.is_deleted == False,
+            models.Asset.asset_tag == asset_name
+        ).first()
+
+    if linked_asset and linked_asset.status != "闲置":
+        old_status = linked_asset.status
+        linked_asset.status = "闲置"
+        linked_asset.employee_name = None
+        linked_asset.employee_id = None
+        linked_asset.department = None
+        linked_asset.supervisor = None
+        linked_asset.issue_date = None
+        db.flush()
+
+        # 记录资产操作日志
+        operator_name = current_user.full_name or current_user.username
+        create_log(db, linked_asset.id, f"状态变更: {old_status} → 闲置",
+                   f"归还处理联动：归还记录 #{return_record.id}，资产状态变更为闲置",
+                   None, None, operator=operator_name)
+        create_operation_log(db, current_user.id, "update", "asset", linked_asset.id,
+                             f"归还处理联动：资产 {linked_asset.asset_tag} 状态变更为闲置")
+
+
 @app.post("/return-records/", response_model=schemas.ReturnRecord)
 def create_return_record(record: schemas.ReturnRecordCreate, db: Session = Depends(get_db), current_user: models.User = Depends(require_write_permission)):
     db_record = models.ReturnRecord(**record.dict())
     db.add(db_record)
+    db.flush()  # 先获取归还记录 ID，供资产联动日志使用
+
+    # 新增时直接标记为“已归还”也必须执行资产归还联动。
+    if db_record.is_returned:
+        sync_returned_asset_to_idle(db, db_record, current_user)
+
     db.commit()
     db.refresh(db_record)
     return db_record
@@ -1597,6 +1744,7 @@ def read_return_records(
     department: Optional[str] = None,
     return_reason: Optional[str] = None,
     employee_name: Optional[str] = None,
+    search: Optional[str] = None,
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     db: Session = Depends(get_db),
@@ -1611,6 +1759,15 @@ def read_return_records(
         query = query.filter(models.ReturnRecord.return_reason == return_reason)
     if employee_name:
         query = query.filter(models.ReturnRecord.employee_name.ilike(f"%{employee_name}%"))
+    if search:
+        query = query.filter(
+            (models.ReturnRecord.asset_name.ilike(f"%{search}%")) |
+            (models.ReturnRecord.employee_name.ilike(f"%{search}%")) |
+            (models.ReturnRecord.employee_id.ilike(f"%{search}%")) |
+            (models.ReturnRecord.department.ilike(f"%{search}%")) |
+            (models.ReturnRecord.return_reason.ilike(f"%{search}%")) |
+            (models.ReturnRecord.notes.ilike(f"%{search}%"))
+        )
     if date_from:
         try:
             dt_from = datetime.strptime(date_from, "%Y-%m-%d")
@@ -1681,37 +1838,9 @@ def update_return_record(record_id: int, record: schemas.ReturnRecordUpdate, db:
     for key, value in update_data.items():
         setattr(db_record, key, value)
 
-    # ── 归还状态从"待归还"变为"已归还"时，联动更新对应资产状态为"闲置" ──
+    # ── 归还状态从“待归还”变为“已归还”时，联动更新对应资产状态为“闲置” ──
     if not was_returned and now_returned:
-        asset_name = db_record.asset_name
-        # 优先通过 hostname 匹配，其次通过 asset_tag 匹配
-        linked_asset = db.query(models.Asset).filter(
-            models.Asset.is_deleted == False,
-            models.Asset.hostname == asset_name
-        ).first()
-        if not linked_asset:
-            linked_asset = db.query(models.Asset).filter(
-                models.Asset.is_deleted == False,
-                models.Asset.asset_tag == asset_name
-            ).first()
-
-        if linked_asset and linked_asset.status != "闲置":
-            old_status = linked_asset.status
-            linked_asset.status = "闲置"
-            linked_asset.employee_name = None
-            linked_asset.employee_id = None
-            linked_asset.department = None
-            linked_asset.supervisor = None
-            linked_asset.issue_date = None
-            db.flush()
-
-            # 记录资产操作日志
-            operator_name = current_user.full_name or current_user.username
-            create_log(db, linked_asset.id, f"状态变更: {old_status} → 闲置",
-                       f"归还处理联动：归还记录 #{record_id}，资产状态变更为闲置",
-                       None, None, operator=operator_name)
-            create_operation_log(db, current_user.id, "update", "asset", linked_asset.id,
-                                 f"归还处理联动：资产 {linked_asset.asset_tag} 状态变更为闲置")
+        sync_returned_asset_to_idle(db, db_record, current_user)
 
     db.commit()
     db.refresh(db_record)

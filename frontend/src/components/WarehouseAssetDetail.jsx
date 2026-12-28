@@ -10,8 +10,10 @@ function WarehouseAssetDetail({ asset, onClose, onEdit, onDelete, onRefresh, onB
   const [loading, setLoading] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showAssignModal, setShowAssignModal] = useState(false)
+  const [showReplenishModal, setShowReplenishModal] = useState(false)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
+  const [successDetail, setSuccessDetail] = useState('')
   const [warehouseLogs, setWarehouseLogs] = useState([])
   const [logsLoading, setLogsLoading] = useState(false)
   const [departments, setDepartments] = useState([])
@@ -22,6 +24,10 @@ function WarehouseAssetDetail({ asset, onClose, onEdit, onDelete, onRefresh, onB
     department: '',
     assign_quantity: 1,
     asset_display_name: asset?.name || '',
+    notes: '',
+  })
+  const [replenishData, setReplenishData] = useState({
+    quantity: 1,
     notes: '',
   })
 
@@ -81,6 +87,40 @@ function WarehouseAssetDetail({ asset, onClose, onEdit, onDelete, onRefresh, onB
     setShowAssignModal(true)
   }
 
+  const handleReplenish = () => {
+    setReplenishData({ quantity: 1, notes: '' })
+    setShowReplenishModal(true)
+  }
+
+  const handleReplenishSubmit = async (e) => {
+    e.preventDefault()
+    const quantity = Number(replenishData.quantity)
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      alert('补充数量必须是大于 0 的整数')
+      return
+    }
+
+    try {
+      setLoading(true)
+      const response = await axios.post(`${API_URL}/warehouse/${currentAsset.id}/replenish`, {
+        quantity,
+        notes: replenishData.notes,
+      })
+      setCurrentAsset(response.data)
+      await fetchWarehouseLogs(currentAsset.id)
+      if (onRefresh) onRefresh()
+      setShowReplenishModal(false)
+      setSuccessMessage(`已成功补充 ${quantity} 个 ${currentAsset.name}`)
+      setSuccessDetail('总库存与可用库存已同步增加，补充记录已写入操作历史。')
+      setShowSuccessModal(true)
+    } catch (error) {
+      console.error('补充库存失败:', error)
+      alert('补充库存失败: ' + (error.response?.data?.detail || error.message))
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleAssignSubmit = async (e) => {
     e.preventDefault()
 
@@ -123,6 +163,7 @@ function WarehouseAssetDetail({ asset, onClose, onEdit, onDelete, onRefresh, onB
       setShowAssignModal(false)
       const recipientInfo = assignData.employee_name ? ` 给 ${assignData.employee_name}` : ''
       setSuccessMessage(`已成功领用 ${qty} 个 ${currentAsset.name}${recipientInfo}`)
+      setSuccessDetail('库存数量已更新，本次领用不会创建固定资产记录。')
       setShowSuccessModal(true)
     } catch (error) {
       console.error('领用出库失败:', error)
@@ -339,6 +380,9 @@ function WarehouseAssetDetail({ asset, onClose, onEdit, onDelete, onRefresh, onB
             <button className="btn btn-primary" onClick={handleEdit} disabled={loading}>
               编辑物料
             </button>
+            <button className="btn btn-secondary" onClick={handleReplenish} disabled={loading}>
+              补充库存
+            </button>
             <button
               className="btn btn-success"
               onClick={handleAssign}
@@ -354,6 +398,51 @@ function WarehouseAssetDetail({ asset, onClose, onEdit, onDelete, onRefresh, onB
           </>
         )}
       </div>
+
+      {/* 补充库存弹窗 */}
+      {showReplenishModal && (
+        <div className="modal-overlay" onClick={() => setShowReplenishModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>补充库存 - {currentAsset.name}</h2>
+              <button className="close-btn" onClick={() => setShowReplenishModal(false)}>&times;</button>
+            </div>
+            <form onSubmit={handleReplenishSubmit}>
+              <div className="modal-body">
+                <div className="form-group">
+                  <label>补充数量 *</label>
+                  <input
+                    type="number"
+                    value={replenishData.quantity}
+                    onChange={(e) => setReplenishData({ ...replenishData, quantity: e.target.value })}
+                    min="1"
+                    step="1"
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div className="form-group">
+                  <label>备注</label>
+                  <textarea
+                    value={replenishData.notes}
+                    onChange={(e) => setReplenishData({ ...replenishData, notes: e.target.value })}
+                    placeholder="可选，如采购单号、补充原因等"
+                    rows="3"
+                  />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setShowReplenishModal(false)}>
+                  取消
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={loading}>
+                  {loading ? '补充中...' : '确认补充'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* 领用出库弹窗 */}
       {showAssignModal && (
@@ -450,7 +539,7 @@ function WarehouseAssetDetail({ asset, onClose, onEdit, onDelete, onRefresh, onB
               <div className="success-icon"><CheckCircle size={48} color="#3A9E75" /></div>
               <p>{successMessage}</p>
               <p style={{ color: '#8E9EA4', fontSize: '14px', marginTop: '10px' }}>
-                库存数量已更新，本次领用不会创建固定资产记录
+                {successDetail}
               </p>
             </div>
             <div className="modal-footer">

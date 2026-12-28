@@ -82,7 +82,7 @@ function RetiredAssets({ onAssetSelect }) {
           name="search"
           value={filters.search}
           onChange={handleFilterChange}
-          placeholder="搜索资产编号、资产名、型号、序列号..."
+          placeholder="搜索资产编号、当前/曾用资产名、序列号、MAC、使用人..."
           style={{
             flex: 1, padding: '8px 12px',
             border: '1px solid var(--color-border)', borderRadius: 'var(--radius)',

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { Search, Monitor, Laptop, Tablet, Mouse, Phone, BarChart3, ClipboardCopy } from 'lucide-react'
 
+const API_URL = import.meta.env.VITE_API_URL || ''
+
 function Dashboard({ assets, onGlobalSearch }) {
   const navigate = useNavigate()
   
@@ -63,8 +65,35 @@ function Dashboard({ assets, onGlobalSearch }) {
   }
 
   const [searchTerm, setSearchTerm] = useState('')
+  const [searchResults, setSearchResults] = useState([])
   const [searchFocused, setSearchFocused] = useState(false)
   const searchRef = useRef(null)
+
+  useEffect(() => {
+    const keyword = searchTerm.trim()
+    if (!keyword) {
+      setSearchResults([])
+      return undefined
+    }
+
+    let isCurrent = true
+    const timer = setTimeout(async () => {
+      try {
+        const response = await axios.get(`${API_URL}/assets/`, {
+          params: { search: keyword, limit: 8 },
+        })
+        if (isCurrent) setSearchResults(response.data)
+      } catch (error) {
+        console.error('全局资产搜索失败:', error)
+        if (isCurrent) setSearchResults([])
+      }
+    }, 250)
+
+    return () => {
+      isCurrent = false
+      clearTimeout(timer)
+    }
+  }, [searchTerm])
 
   // 点击外部关闭下拉
   useEffect(() => {
@@ -76,22 +105,6 @@ function Dashboard({ assets, onGlobalSearch }) {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
-
-  const searchResults = useMemo(() => {
-    if (!searchTerm.trim() || searchTerm.trim().length < 1) return []
-    const term = searchTerm.toLowerCase()
-    return assets.filter(a =>
-      (a.asset_tag && a.asset_tag.toLowerCase().includes(term)) ||
-      (a.hostname && a.hostname.toLowerCase().includes(term)) ||
-      (a.brand && a.brand.toLowerCase().includes(term)) ||
-      (a.model && a.model.toLowerCase().includes(term)) ||
-      (a.employee_name && a.employee_name.toLowerCase().includes(term)) ||
-      (a.employee_id && a.employee_id.toLowerCase().includes(term)) ||
-      (a.serial_number && a.serial_number.toLowerCase().includes(term)) ||
-      (a.po_number && a.po_number.toLowerCase().includes(term)) ||
-      (a.category && a.category.toLowerCase().includes(term))
-    ).slice(0, 8)
-  }, [searchTerm, assets])
 
   const handleSearchSelect = (asset) => {
     setSearchTerm('')
@@ -117,7 +130,7 @@ function Dashboard({ assets, onGlobalSearch }) {
         <input
           type="text"
           className="global-search-input"
-          placeholder="搜索资产编号、资产名、品牌、型号、使用人..."
+          placeholder="搜索资产编号、固定资产编号、当前/曾用资产名、序列号、MAC、使用人..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           onFocus={() => setSearchFocused(true)}

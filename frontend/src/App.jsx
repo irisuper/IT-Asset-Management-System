@@ -168,65 +168,29 @@ function MainApp() {
       navigate('/warehouse/idle')
       setSelectedWarehouseAsset(null)
     }
-    
-    const handleSelectAsset = (event) => {
+
+    const handleSelectAsset = async (event) => {
       const { assetId } = event.detail
-      console.log('Received selectAsset event for ID:', assetId)
-      
-      // 如果资产列表已加载，直接选择
-      if (assets.length > 0) {
-        const asset = assets.find(a => a.id === assetId)
-        if (asset) {
-          console.log('Found and selecting asset:', asset)
-          setSelectedAsset(asset)
-        } else {
-          console.log('Asset not found in current list, will retry after fetch')
-          // 如果没找到，可能是新创建的资产，需要重新获取列表
-          fetchAssets().then(() => {
-            // 重新获取后再次尝试选择
-            setTimeout(() => {
-              window.dispatchEvent(new CustomEvent('selectAssetRetry', { 
-                detail: { assetId } 
-              }))
-            }, 100)
-          })
+      try {
+        // 始终按 ID 获取当前资产，避免列表筛选或分页导致历史名称搜索结果无法打开。
+        const response = await axios.get(`${API_URL}/assets/${assetId}`)
+        setSelectedAsset(response.data)
+      } catch (error) {
+        console.error('打开资产详情失败:', error)
+        if (error.response?.status !== 401) {
+          alert('打开资产详情失败: ' + (error.response?.data?.detail || error.message))
         }
-      } else {
-        console.log('Assets not loaded yet, will retry after fetch')
-        // 如果资产列表还没加载，等待加载完成后再选择
-        fetchAssets().then(() => {
-          setTimeout(() => {
-            window.dispatchEvent(new CustomEvent('selectAssetRetry', { 
-              detail: { assetId } 
-            }))
-          }, 100)
-        })
       }
     }
-    
-    const handleSelectAssetRetry = (event) => {
-      const { assetId } = event.detail
-      console.log('Retrying selectAsset for ID:', assetId)
-      
-      const asset = assets.find(a => a.id === assetId)
-      if (asset) {
-        console.log('Found and selecting asset on retry:', asset)
-        setSelectedAsset(asset)
-      } else {
-        console.log('Asset still not found after retry')
-      }
-    }
-    
+
     window.addEventListener('switchToIdleAssets', handleSwitchToIdleAssets)
     window.addEventListener('selectAsset', handleSelectAsset)
-    window.addEventListener('selectAssetRetry', handleSelectAssetRetry)
-    
+
     return () => {
       window.removeEventListener('switchToIdleAssets', handleSwitchToIdleAssets)
       window.removeEventListener('selectAsset', handleSelectAsset)
-      window.removeEventListener('selectAssetRetry', handleSelectAssetRetry)
     }
-  }, [navigate, assets])
+  }, [navigate])
 
   useEffect(() => {
     if (passwordExpired) {
