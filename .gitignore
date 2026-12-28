@@ -19,16 +19,27 @@ __pycache__/
 
 # Database
 *.db
+*.sqlite
 *.sqlite3
 backups/
 *.sql
 
 # Logs
 *.log
+*.out.log
+*.err.log
 
 # Build artifacts
 *.exe
 *.dll
+
+# WinSW service wrappers
+*-service.xml
+*-service.wrapper.log
+
+# Internal documentation (not for public)
+*架构总结.md
+*架構總結.md
 
 # Test cache
 .pytest_cache/
