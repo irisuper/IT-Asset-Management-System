@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+﻿import { useState, useRef, useEffect } from 'react'
 import { KeyRound, Users, LogOut } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -75,7 +75,7 @@ function UserMenu({ onChangePassword, onManageUsers }) {
             <div className="user-info-item">
               <span className="label">角色:</span>
               <span className={`value role-badge ${user?.role}`}>
-                {user?.role === 'admin' ? '管理员' : user.role === 'readonly' ? '只读用户': 'MIS'}
+                {user?.role === 'admin' ? '管理员' : user.role === 'readonly' ? '只读用户': 'helpdesk'}
               </span>
             </div>
             <div className="user-info-item">

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+﻿import { useState, useEffect, useMemo } from 'react'
 import axios from 'axios'
 import { AlertTriangle, Eye, EyeOff } from 'lucide-react'
 
@@ -109,7 +109,7 @@ function UserManagement({ onClose }) {
       type: 'change_role',
       user,
       newValue: newRole,
-      message: `确定要将用户 "${user.username}" 的角色从 "${user.role === 'admin' ? '管理员' : user.role === 'readonly'? '只读用户': 'MIS'}" 修改为 "${newRole === 'admin' ? '管理员' : newRole === 'readonly' ? '只读用户': 'MIS'}" 吗？`
+      message: `确定要将用户 "${user.username}" 的角色从 "${user.role === 'admin' ? '管理员' : user.role === 'readonly'? '只读用户': 'helpdesk'}" 修改为 "${newRole === 'admin' ? '管理员' : newRole === 'readonly' ? '只读用户': 'helpdesk'}" 吗？`
     })
     setShowConfirmModal(true)
   }
@@ -214,7 +214,7 @@ function UserManagement({ onClose }) {
             <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
               <option value="">全部角色</option>
               <option value="admin">管理员</option>
-              <option value="MIS">MIS</option>
+              <option value="helpdesk">helpdesk</option>
               <option value="readonly">只读用户</option>
             </select>
           </div>
@@ -291,7 +291,7 @@ function UserManagement({ onClose }) {
                           title={isLastAdmin ? lastAdminTip : undefined}
                           style={isLastAdmin ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
                         >
-                          <option value="MIS">MIS</option>
+                          <option value="helpdesk">helpdesk</option>
                           <option value="admin">管理员</option>
                           <option value="readonly">只读用户</option>
                         </select>
@@ -428,7 +428,7 @@ function CreateUserModal({ onClose, onSuccess }) {
     full_name: '',
     emailPrefix: '',
     emailDomain: '@zingsemi.com',
-    role: 'MIS'
+    role: 'helpdesk'
   })
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
@@ -552,7 +552,7 @@ function CreateUserModal({ onClose, onSuccess }) {
                   value={formData.role}
                   onChange={(e) => setFormData({...formData, role: e.target.value})}
                 >
-                  <option value="MIS">MIS</option>
+                  <option value="helpdesk">helpdesk</option>
                   <option value="admin">管理员</option>
                   <option value="readonly">只读用户</option>
                 </select>

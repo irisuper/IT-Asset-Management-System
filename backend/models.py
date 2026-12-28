@@ -24,7 +24,7 @@ class User(Base):
     email = Column(String(100), unique=True, index=True)
     hashed_password = Column(String(255), nullable=False)
     full_name = Column(String(100))
-    role = Column(String(20), nullable=False, default="MIS")  # admin 或 MIS 或 readonly角色
+    role = Column(String(20), nullable=False, default="helpdesk")  # admin 或 helpdesk 或 readonly角色
     is_active = Column(Boolean, default=True)
     must_change_password = Column(Boolean, default=True)  # 新用户首次登录必须修改密码
     password_changed_at = Column(DateTime, default=china_now)
